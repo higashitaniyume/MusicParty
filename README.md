@@ -208,29 +208,29 @@ docker run -d \
 
 ### 前端 (music-party-web)
 
-1.  环境要求：Node.js 18+
+1.  环境要求：Node.js 18+，pnpm（`corepack enable` 或 `npm i -g pnpm`）
 2.  进入目录并安装依赖：
     ```bash
     cd music-party-web
-    npm install
+    pnpm install
     ```
 3.  启动开发服务器：
     ```bash
-    npm run dev
+    pnpm run dev
     ```
 4.  配置代理：`vite.config.js` 默认将 `/api` 和 `/ws` 代理到 `http://localhost:8080`。
 
 ### 后端 (TypeScript / NestJS)
 
-1.  环境要求：Node.js 18+，并已部署 Netease Cloud Music Api。
-2.  配置：通过环境变量传入（与 Docker 部署的环境变量一致，参考上方表格），例如 `ADMIN_PASSWORD`、`NETEASE_API_URL`、`BILIBILI_SESSDATA` 等。
+1.  环境要求：Node.js 18+、pnpm，并已部署 Netease Cloud Music Api。
+2.  配置：通过环境变量传入（与 Docker 部署的环境变量一致，参考上方表格），例如 `ADMIN_PASSWORD`、`NETEASE_API_URL`、`BILIBILI_SESSDATA` 等；也可以复制 `backend/.env.example` 为 `backend/.env` 填写。
 3.  运行：
     ```bash
     cd backend
-    npm install
-    npm run dev        # 开发模式（热重载）
+    pnpm install
+    pnpm run dev        # 开发模式（热重载）
     # 或
-    npm run build && npm start   # 生产模式
+    pnpm run build && pnpm start   # 生产模式
     ```
 4.  后端默认监听 `0.0.0.0:8080`，并托管 `music-party-web/dist` 前端构建产物（可用 `STATIC_DIR` 覆盖）。
 

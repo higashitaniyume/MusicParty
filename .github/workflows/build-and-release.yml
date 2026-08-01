@@ -83,10 +83,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
+          cache: 'pnpm'
           cache-dependency-path: |
-            music-party-web/package-lock.json
-            backend/package-lock.json
+            music-party-web/pnpm-lock.yaml
+            backend/pnpm-lock.yaml
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -101,17 +101,18 @@ jobs:
       - name: Build Frontend
         run: |
           cd music-party-web
-          npm install
-          npm run build
+          pnpm install --frozen-lockfile
+          pnpm run build
 
       - name: Build TypeScript Backend
         run: |
           cd backend
-          npm install
-          npm run build
-          npm run bundle
+          pnpm install --frozen-lockfile
+          pnpm run build
+          pnpm run bundle
 
       # C. 编译 API EXE (使用官方 working-directory 隔离环境)
+      # 注意: 第三方仓库保持 npm (pkg 打包与 pnpm 的符号链接结构不兼容)
       - name: Build Netease API EXE
         working-directory: ./external-api-source
         run: |

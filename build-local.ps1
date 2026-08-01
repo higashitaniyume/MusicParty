@@ -1,21 +1,22 @@
 # Music Party Local Build Script
-# Requirements: Node.js, Go, Wails CLI, pkg (npm install -g pkg)
+# Requirements: Node.js, pnpm, Go, Wails CLI, pkg (npm install -g pkg)
 
 echo "--- 1. Building Frontend ---"
 cd music-party-web
-npm install
-npm run build
+pnpm install
+pnpm run build
 cd ..
 
 echo "--- 2. Building TypeScript Backend ---"
 cd backend
-npm install
-npm run build
-npm run bundle
+pnpm install
+pnpm run build
+pnpm run bundle
 cd ..
 
 echo "--- 3. Building Netease API ---"
 # Assuming api-enhanced is at E:\Develop\Code\api-enhanced as per context
+# 注意: 第三方仓库保持 npm (pkg 打包与 pnpm 的符号链接结构不兼容)
 cd E:\Develop\Code\api-enhanced
 npm install
 npx pkg . -t node18-win-x64 -o $PSScriptRoot/launcher/bin/netease-api.exe

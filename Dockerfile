@@ -4,21 +4,22 @@
 FROM node:22-alpine AS frontend-builder
 WORKDIR /app/frontend
 
+# 启用 pnpm (版本由 package.json 的 packageManager 字段锁定)
+RUN corepack enable
+
 ARG APP_AUTHOR_NAME="ThorNex"
 ARG APP_BACK_WORDS="THORNEX"
 
 ENV VITE_APP_AUTHOR_NAME=${APP_AUTHOR_NAME}
 ENV VITE_APP_BACK_WORDS=${APP_BACK_WORDS}
 
-# 复制前端项目定义文件
-COPY music-party-web/package*.json ./
-# 安装依赖
-RUN npm install
+# 复制前端项目定义文件并安装依赖（利用缓存，加速构建）
+COPY music-party-web/package.json music-party-web/pnpm-lock.yaml music-party-web/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
 
-# 复制前端源代码
+# 复制前端源代码并编译
 COPY music-party-web/ .
-# 编译生产环境代码
-RUN npm run build
+RUN pnpm run build
 
 # ============================
 # Stage 2: Build Backend (TypeScript / NestJS)
@@ -26,16 +27,18 @@ RUN npm run build
 FROM node:22-alpine AS backend-builder
 WORKDIR /app/backend
 
+RUN corepack enable
+
 # 复制后端依赖定义并预装（利用缓存，加速构建）
-COPY backend/package*.json ./
-RUN npm install
+COPY backend/package.json backend/pnpm-lock.yaml backend/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
 
 # 复制后端源代码并编译
 COPY backend/ ./
-RUN npm run build
+RUN pnpm run build
 
 # 移除开发依赖，减小运行时体积
-RUN npm prune --omit=dev
+RUN pnpm prune --prod
 
 # ============================
 # Stage 3: Runtime Image
