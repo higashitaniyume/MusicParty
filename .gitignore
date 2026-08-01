@@ -1,39 +1,29 @@
-HELP.md
-target/
-.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+### Node.js ###
+node_modules/
+dist/
+dist-bundle/
 
-### STS ###
-.apt_generated
-.classpath
-.factorypath
-.project
-.settings
-.springBeans
-.sts4-cache
+### 本地环境变量 ###
+.env
 
-### IntelliJ IDEA ###
+### IDE ###
 .idea
 *.iws
 *.iml
 *.ipr
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
 .vscode/
+
+### 本地临时文件 ###
 /1.py
 /cookie.txt
 /GEMINI.md
 /.gemini/.env
 /scripts/publish-image.ps1
-/data/queue-data.json
+
+### 运行时数据（缓存/持久化） ###
+data/
+cached_media/
+
+### Launcher 构建产物 (CI/本地脚本生成) ###
+launcher/bin/
+launcher/build/

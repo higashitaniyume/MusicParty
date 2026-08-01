@@ -21,39 +21,47 @@ COPY music-party-web/ .
 RUN npm run build
 
 # ============================
-# Stage 2: Build Backend (Spring Boot)
+# Stage 2: Build Backend (TypeScript / NestJS)
 # ============================
-FROM maven:3.9-eclipse-temurin-21-alpine AS backend-builder
+FROM node:22-alpine AS backend-builder
 WORKDIR /app/backend
 
-# 复制 Maven 依赖定义
-COPY pom.xml .
-# 预下载依赖 (利用缓存，加速构建)
-RUN mvn dependency:go-offline -B
+# 复制后端依赖定义并预装（利用缓存，加速构建）
+COPY backend/package*.json ./
+RUN npm install
 
-# 复制后端源代码
-COPY src ./src
+# 复制后端源代码并编译
+COPY backend/ ./
+RUN npm run build
 
-# Spring Boot 默认会服务 static 目录下的 index.html
-COPY --from=frontend-builder /app/frontend/dist ./src/main/resources/static/
-
-# 编译 JAR 包，跳过测试
-RUN mvn clean package -DskipTests
+# 移除开发依赖，减小运行时体积
+RUN npm prune --omit=dev
 
 # ============================
 # Stage 3: Runtime Image
 # ============================
-FROM eclipse-temurin:21-jre-alpine
+FROM node:22-alpine
 WORKDIR /app
 
 # 安装 FFmpeg
 RUN apk add --no-cache ffmpeg
 
-# 复制构建好的 JAR 包
-COPY --from=backend-builder /app/backend/target/*.jar app.jar
+# 前端静态资源
+COPY --from=frontend-builder /app/frontend/dist ./static
+
+# 后端（编译产物 + 生产依赖）
+COPY --from=backend-builder /app/backend/dist ./backend/dist
+COPY --from=backend-builder /app/backend/node_modules ./backend/node_modules
+COPY --from=backend-builder /app/backend/package.json ./backend/
+
+ENV STATIC_DIR=/app/static
+ENV CACHE_DIR=/app/cached_media
+ENV QUEUE_DATA_FILE=/app/data/queue-data.json
 
 # 暴露端口
 EXPOSE 8080
 
+WORKDIR /app/backend
+
 # 启动命令
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["node", "dist/main.js"]

@@ -104,7 +104,7 @@ func (a *App) GetServiceStatuses() map[string]bool {
 	if a.manager == nil {
 		return map[string]bool{
 			"NETEASE_API": false,
-			"JAVA_SERVER": false,
+			"NODE_SERVER": false,
 		}
 	}
 	return a.manager.GetStatuses()
@@ -149,46 +149,47 @@ func (a *App) StartServices() {
 	}
 	a.manager.StartProcess("NETEASE_API", apiExe, "-p", "3000")
 
-	// 2. 启动 Java 后端
-	javaExe := filepath.Join(binDir, "jre", "bin", "java.exe")
-	if _, err := os.Stat(javaExe); err != nil {
-		javaExe = "java"
+	// 2. 启动 Node 后端 (TypeScript)
+	nodeExe := filepath.Join(binDir, "node", "node.exe")
+	if _, err := os.Stat(nodeExe); err != nil {
+		nodeExe = "node"
 	}
-	
-	jarPath := filepath.Join(binDir, "server.jar")
+
+	serverPath := filepath.Join(binDir, "server.cjs")
 	os.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	args := []string{
-		"-jar", jarPath,
-		fmt.Sprintf("--server.address=%s", a.cfg.ServerIP),
-		fmt.Sprintf("--server.port=%s", a.cfg.ServerPort),
-		fmt.Sprintf("--app.music-api.base-url=%s", a.cfg.BaseURL),
-		fmt.Sprintf("--app.music-api.admin-password=%s", a.cfg.AdminPassword),
-		fmt.Sprintf("--app.music-api.author-name=%s", a.cfg.AuthorName),
-		fmt.Sprintf("--app.music-api.back-words=%s", a.cfg.BackWords),
-		fmt.Sprintf("--app.music-api.netease.base-url=http://127.0.0.1:3000"),
-		fmt.Sprintf("--app.music-api.netease.cookie=%s", a.cfg.NeteaseCookie),
-		fmt.Sprintf("--app.music-api.netease.quality=%s", a.cfg.NeteaseQuality),
-		fmt.Sprintf("--app.music-api.netease.enabled=%v", a.cfg.NeteaseEnabled),
-		fmt.Sprintf("--app.music-api.bilibili.sessdata=%s", a.cfg.BiliSessData),
-		fmt.Sprintf("--app.music-api.bilibili.enabled=%v", a.cfg.BilibiliEnabled),
-		fmt.Sprintf("--app.music-api.queue.max-size=%d", a.cfg.QueueMaxSize),
-		fmt.Sprintf("--app.music-api.queue.history-size=%d", a.cfg.QueueHistorySize),
-		fmt.Sprintf("--app.music-api.queue.max-user-songs=%d", a.cfg.QueueMaxUserSongs),
-		fmt.Sprintf("--app.music-api.player.max-playlist-import-size=%d", a.cfg.MaxPlaylistImportSize),
-		fmt.Sprintf("--app.music-api.chat.max-history-size=%d", a.cfg.ChatMaxHistorySize),
-		fmt.Sprintf("--app.music-api.chat.min-interval-ms=%d", a.cfg.ChatMinIntervalMs),
-		fmt.Sprintf("--app.music-api.chat.max-message-length=%d", a.cfg.ChatMaxMessageLength),
-		fmt.Sprintf("--app.music-api.cache.max-size=%s", a.cfg.CacheMaxSize),
-		fmt.Sprintf("--app.music-api.auth.rate-limit.enabled=%v", a.cfg.AuthRateLimitEnabled),
-		fmt.Sprintf("--app.music-api.auth.rate-limit.max-attempts=%d", a.cfg.AuthMaxAttempts),
-		fmt.Sprintf("--app.music-api.auth.rate-limit.window-seconds=%d", a.cfg.AuthWindowSeconds),
-		fmt.Sprintf("--app.music-api.auth.rate-limit.block-duration-seconds=%d", a.cfg.AuthBlockDuration),
-		"--logging.level.root=INFO",
-		"--logging.level.org.thornex.musicparty=DEBUG",
-	}
+	// 配置通过环境变量传入 (与 Docker 部署保持一致)
+	os.Setenv("PORT", a.cfg.ServerPort)
+	os.Setenv("SERVER_IP", a.cfg.ServerIP)
+	os.Setenv("BASE_URL", a.cfg.BaseURL)
+	os.Setenv("ADMIN_PASSWORD", a.cfg.AdminPassword)
+	os.Setenv("APP_AUTHOR_NAME", a.cfg.AuthorName)
+	os.Setenv("APP_BACK_WORDS", a.cfg.BackWords)
+	os.Setenv("NETEASE_API_URL", "http://127.0.0.1:3000")
+	os.Setenv("NETEASE_COOKIE", a.cfg.NeteaseCookie)
+	os.Setenv("NETEASE_QUALITY", a.cfg.NeteaseQuality)
+	os.Setenv("NETEASE_ENABLED", fmt.Sprintf("%v", a.cfg.NeteaseEnabled))
+	os.Setenv("BILIBILI_SESSDATA", a.cfg.BiliSessData)
+	os.Setenv("BILIBILI_ENABLED", fmt.Sprintf("%v", a.cfg.BilibiliEnabled))
+	os.Setenv("QUEUE_MAX_SIZE", fmt.Sprintf("%d", a.cfg.QueueMaxSize))
+	os.Setenv("QUEUE_HISTORY_SIZE", fmt.Sprintf("%d", a.cfg.QueueHistorySize))
+	os.Setenv("QUEUE_MAX_USER_SONGS", fmt.Sprintf("%d", a.cfg.QueueMaxUserSongs))
+	os.Setenv("PLAYLIST_IMPORT_LIMIT", fmt.Sprintf("%d", a.cfg.MaxPlaylistImportSize))
+	os.Setenv("CHAT_HISTORY_LIMIT", fmt.Sprintf("%d", a.cfg.ChatMaxHistorySize))
+	os.Setenv("CHAT_MIN_INTERVAL", fmt.Sprintf("%d", a.cfg.ChatMinIntervalMs))
+	os.Setenv("CHAT_MAX_LENGTH", fmt.Sprintf("%d", a.cfg.ChatMaxMessageLength))
+	os.Setenv("CACHE_MAX_SIZE", a.cfg.CacheMaxSize)
+	os.Setenv("AUTH_RATE_LIMIT_ENABLED", fmt.Sprintf("%v", a.cfg.AuthRateLimitEnabled))
+	os.Setenv("AUTH_MAX_ATTEMPTS", fmt.Sprintf("%d", a.cfg.AuthMaxAttempts))
+	os.Setenv("AUTH_WINDOW_SECONDS", fmt.Sprintf("%d", a.cfg.AuthWindowSeconds))
+	os.Setenv("AUTH_BLOCK_DURATION", fmt.Sprintf("%d", a.cfg.AuthBlockDuration))
+	os.Setenv("STATIC_DIR", filepath.Join(binDir, "static"))
+	os.Setenv("CACHE_DIR", filepath.Join(binDir, "cached_media"))
+	os.Setenv("QUEUE_DATA_FILE", filepath.Join(binDir, "data", "queue-data.json"))
 
-	a.manager.StartProcess("JAVA_SERVER", javaExe, args...)
+	args := []string{serverPath}
+
+	a.manager.StartProcess("NODE_SERVER", nodeExe, args...)
 }
 
 func (a *App) getBinDir() string {

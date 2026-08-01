@@ -35,10 +35,10 @@ const logContainer = ref(null);
 const activeTab = ref('basic');
 const serviceStatuses = reactive({
   NETEASE_API: false,
-  JAVA_SERVER: false
+  NODE_SERVER: false
 });
 
-const isJavaReady = ref(false);
+const isNodeReady = ref(false);
 const isApiReady = ref(false);
 
 const systemUrl = computed(() => {
@@ -57,7 +57,7 @@ onMounted(async () => {
       Object.assign(serviceStatuses, statuses);
     } else {
       serviceStatuses.NETEASE_API = false;
-      serviceStatuses.JAVA_SERVER = false;
+      serviceStatuses.NODE_SERVER = false;
     }
   }, 2000);
 
@@ -69,7 +69,7 @@ onMounted(async () => {
     });
 
     if (msg.includes("Started MusicPartyApplication")) {
-      isJavaReady.value = true;
+      isNodeReady.value = true;
     }
     if (msg.includes("server started") || msg.includes("NETEASE_API") && msg.includes("exited") === false) {
       isApiReady.value = true;
@@ -92,12 +92,12 @@ const toggleServices = async () => {
   if (isRunning.value) {
     await StopServices();
     isRunning.value = false;
-    isJavaReady.value = false;
+    isNodeReady.value = false;
     isApiReady.value = false;
   } else {
     await SaveConfig(JSON.parse(JSON.stringify(config)));
     isRunning.value = true;
-    isJavaReady.value = false;
+    isNodeReady.value = false;
     isApiReady.value = false;
     logs.value = [];
     await StartServices();
@@ -123,7 +123,7 @@ const openWeb = () => {
         <p class="text-[10px] font-mono text-medical-400 mt-1 uppercase tracking-widest">> 启动器</p>
       </div>
       <div class="flex items-center gap-6">
-        <div v-if="isJavaReady" class="animate-in fade-in zoom-in duration-300">
+        <div v-if="isNodeReady" class="animate-in fade-in zoom-in duration-300">
            <button @click="openWeb" class="px-6 py-2 bg-accent text-white font-black text-xs chamfer-br shadow-lg hover:bg-black transition-all flex items-center gap-2">
              <span>打开网页</span>
            </button>
@@ -303,7 +303,7 @@ const openWeb = () => {
                <span class="text-[9px] font-mono text-white/60">网易云 API</span>
              </div>
              <div class="flex items-center gap-1.5">
-               <span class="w-1.5 h-1.5 rounded-full" :class="serviceStatuses.JAVA_SERVER ? 'bg-green-500 shadow-[0_0_8px_#22c55e]' : 'bg-white/20'"></span>
+               <span class="w-1.5 h-1.5 rounded-full" :class="serviceStatuses.NODE_SERVER ? 'bg-green-500 shadow-[0_0_8px_#22c55e]' : 'bg-white/20'"></span>
                <span class="text-[9px] font-mono text-white/60">后端服务</span>
              </div>
           </div>
@@ -333,8 +333,8 @@ const openWeb = () => {
         </div>
         <div class="flex items-center gap-2">
           <span class="text-medical-400">后端主服务:</span>
-          <span :class="serviceStatuses.JAVA_SERVER ? 'text-green-600 font-bold' : 'text-medical-300'">
-            {{ serviceStatuses.JAVA_SERVER ? (isJavaReady ? '就绪' : '启动中') : '已停止' }}
+          <span :class="serviceStatuses.NODE_SERVER ? 'text-green-600 font-bold' : 'text-medical-300'">
+            {{ serviceStatuses.NODE_SERVER ? (isNodeReady ? '就绪' : '启动中') : '已停止' }}
           </span>
         </div>
       </div>
