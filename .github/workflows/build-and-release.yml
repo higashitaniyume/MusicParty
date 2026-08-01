@@ -8,7 +8,7 @@ on:
 
 env:
   REGISTRY: docker.io
-  IMAGE_NAME: thornex/music-party
+  IMAGE_NAME: hyumerin/music-party
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:

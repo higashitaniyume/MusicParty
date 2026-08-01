@@ -74,7 +74,7 @@ docker run -d \
   -v ./music_party/cached_media:/app/cached_media \
   -v ./music_party/data:/app/data \
   --restart unless-stopped \
-  thornex/music-party:latest
+  hyumerin/music-party:latest
 ```
 
 ### 环境变量说明
