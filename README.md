@@ -7,7 +7,7 @@
 
 ***
 
-![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.2.5-green) ![Vue](https://img.shields.io/badge/Vue.js-3-4FC08D) ![Docker](https://img.shields.io/badge/Docker-Ready-blue)
+![TypeScript](https://img.shields.io/badge/TypeScript-NestJS-3178C6) ![Node.js](https://img.shields.io/badge/Node.js-18+-green) ![Vue](https://img.shields.io/badge/Vue.js-3-4FC08D) ![Docker](https://img.shields.io/badge/Docker-Ready-blue)
 
 **Music Party** 是一个开源的、私有化部署的多人实时在线WEB听歌平台。
 
@@ -115,7 +115,7 @@ docker run -d \
 1.  前往 [GitHub Releases](https://github.com/pluviiter/MusicParty/releases) 下载最新的 `MusicParty.exe`。
 2.  将 `MusicParty.exe` 放置在你喜欢的文件夹中。
 3.  **直接双击运行**：
-    *   启动器会自动释放内置的 JRE 环境、网易云 API 服务以及 Java 核心程序。
+    *   启动器会自动释放内置的 Node.js 运行时、网易云 API 服务以及 TypeScript 核心程序。
     *   所有的配置、运行环境、缓存都保存在 EXE 同级目录下。
 4.  在 UI 界面上修改端口、密码、网易云 Cookie 等配置，点击“启动系统”即可。
 5.  系统就绪后，点击界面上的“打开网页”即可。
@@ -208,30 +208,37 @@ docker run -d \
 
 ### 前端 (music-party-web)
 
-1.  环境要求：Node.js 18+
+1.  环境要求：Node.js 18+，pnpm（`corepack enable` 或 `npm i -g pnpm`）
 2.  进入目录并安装依赖：
     ```bash
     cd music-party-web
-    npm install
+    pnpm install
     ```
 3.  启动开发服务器：
     ```bash
-    npm run dev
+    pnpm run dev
     ```
 4.  配置代理：`vite.config.js` 默认将 `/api` 和 `/ws` 代理到 `http://localhost:8080`。
 
-### 后端 (Java)
+### 后端 (TypeScript / NestJS)
 
-1.  环境要求：JDK 21, Maven 3.x, 并已部署Netease Cloud Music Api。
-2.  配置：修改 `src/main/resources/application.yml` 或通过 IDEA 环境变量传入 `BILIBILI_SESSDATA` 等配置。
+1.  环境要求：Node.js 18+、pnpm，并已部署 Netease Cloud Music Api。
+2.  配置：通过环境变量传入（与 Docker 部署的环境变量一致，参考上方表格），例如 `ADMIN_PASSWORD`、`NETEASE_API_URL`、`BILIBILI_SESSDATA` 等；也可以复制 `backend/.env.example` 为 `backend/.env` 填写。
 3.  运行：
     ```bash
-    mvn spring-boot:run
+    cd backend
+    pnpm install
+    pnpm run dev        # 开发模式（热重载）
+    # 或
+    pnpm run build && pnpm start   # 生产模式
     ```
+4.  后端默认监听 `0.0.0.0:8080`，并托管 `music-party-web/dist` 前端构建产物（可用 `STATIC_DIR` 覆盖）。
 
 ### 完整构建
 
 建议直接使用 Docker 镜像进行生产环境运行。构建镜像请参考根目录下的 `Dockerfile`。
+
+Windows 一键启动器的本地构建请参考根目录下的 `build-local.ps1`。
 
 ---
 

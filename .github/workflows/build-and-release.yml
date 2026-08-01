@@ -83,15 +83,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: music-party-web/package-lock.json
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-          cache: 'maven'
+          cache: 'pnpm'
+          cache-dependency-path: |
+            music-party-web/pnpm-lock.yaml
+            backend/pnpm-lock.yaml
 
       - name: Setup Go
         uses: actions/setup-go@v5
@@ -106,17 +101,18 @@ jobs:
       - name: Build Frontend
         run: |
           cd music-party-web
-          npm install
-          npm run build
+          pnpm install --frozen-lockfile
+          pnpm run build
 
-      - name: Build Java Backend
+      - name: Build TypeScript Backend
         run: |
-          if (Test-Path "src/main/resources/static") { Remove-Item -Recurse -Force "src/main/resources/static" }
-          New-Item -ItemType Directory -Force "src/main/resources/static"
-          Copy-Item -Recurse "music-party-web/dist/*" "src/main/resources/static/"
-          mvn clean package -DskipTests
+          cd backend
+          pnpm install --frozen-lockfile
+          pnpm run build
+          pnpm run bundle
 
       # C. 编译 API EXE (使用官方 working-directory 隔离环境)
+      # 注意: 第三方仓库保持 npm (pkg 打包与 pnpm 的符号链接结构不兼容)
       - name: Build Netease API EXE
         working-directory: ./external-api-source
         run: |
@@ -125,31 +121,31 @@ jobs:
 
       - name: Prepare Assets
         run: |
-          if (-not (Test-Path "launcher/bin")) { 
-            New-Item -ItemType Directory "launcher/bin" 
+          if (-not (Test-Path "launcher/bin")) {
+            New-Item -ItemType Directory "launcher/bin"
           }
 
-          # 1. 拷贝 Java 后端 (排除 original JAR)
-          echo "Copying Server JAR..."
-          $jarFile = Get-ChildItem "target/*.jar" | Where-Object { $_.Name -like "MusicParty*" -and $_.Name -notmatch "original" } | Select-Object -First 1
-          if ($jarFile) {
-            Copy-Item $jarFile.FullName "launcher/bin/server.jar"
-            echo "Copied $($jarFile.Name) to server.jar"
-          } else {
-            echo "ERROR: Server JAR not found in target/"
-            ls target/
-            exit 1
-          }
+          # 1. 拷贝 TypeScript 后端 (esbuild 单文件 Bundle)
+          echo "Copying Server Bundle..."
+          Copy-Item "backend/dist-bundle/server.cjs" "launcher/bin/server.cjs"
 
-          # 2. [优化] 使用 jlink 构建极简 JRE (仅包含必要模块)
-          echo "Building custom minimal JRE..."
-          # 分析 JAR 依赖模块 (基础模块 + 常用网络/解析模块)
-          $modules = "java.base,java.logging,java.naming,java.desktop,java.management,java.security.jgss,java.instrument,java.sql,jdk.unsupported,java.net.http,java.xml,jdk.crypto.ec,jdk.crypto.cryptoki"
-          jlink --add-modules $modules --strip-debug --no-man-pages --no-header-files --compress=2 --output launcher/bin/jre
+          # 2. 拷贝前端静态资源 (STATIC_DIR)
+          echo "Copying Frontend Static..."
+          New-Item -ItemType Directory -Force "launcher/bin/static"
+          Copy-Item -Recurse -Force "music-party-web/dist/*" "launcher/bin/static/"
 
-          # 3. 下载并准备 FFmpeg (精简版)
+          # 3. 下载 Node.js 运行时 (仅 node.exe 即可)
+          echo "Downloading Node.js..."
+          $nodeVersion = "v22.11.0"
+          Invoke-WebRequest -Uri "https://nodejs.org/dist/$nodeVersion/node-$nodeVersion-win-x64.zip" -OutFile node.zip
+          Expand-Archive node.zip -DestinationPath temp_node
+          New-Item -ItemType Directory -Force "launcher/bin/node"
+          $nodeExe = Get-ChildItem -Path temp_node -Filter "node.exe" -Recurse | Select-Object -First 1
+          Copy-Item $nodeExe.FullName "launcher/bin/node/node.exe"
+          Remove-Item node.zip, temp_node -Recurse -Force
+
+          # 4. 下载并准备 FFmpeg (精简版)
           echo "Downloading FFmpeg..."
-          # 使用更加精简的构建版本或继续使用原有版本
           $ffmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/7.0.1/ffmpeg-7.0.1-essentials_build.zip"
           Invoke-WebRequest -Uri $ffmpegUrl -OutFile ffmpeg.zip
           Expand-Archive ffmpeg.zip -DestinationPath temp_ffmpeg
@@ -157,13 +153,13 @@ jobs:
           Copy-Item $ffExe.FullName "launcher/bin/ffmpeg.exe"
           Remove-Item ffmpeg.zip, temp_ffmpeg -Recurse -Force
 
-          # 4. [优化] 安装并使用 UPX 压缩二进制
+          # 5. [优化] 安装并使用 UPX 压缩二进制
           echo "Installing UPX..."
           choco install upx
           echo "Compressing binaries with UPX..."
           upx --best "launcher/bin/ffmpeg.exe"
           # 注意：不要压缩 netease-api.exe，因为它是由 pkg 打包的，压缩后会导致 'Pkg: Error reading from file' 错误
-          # 注意：不建议压缩 server.jar，因为它是 ZIP 格式，UPX 处理效果不佳且可能破坏结构
+          # 注意：不要压缩 server.cjs / node.exe，Node 运行时压缩后可能异常
 
       - name: Build Wails Launcher
         run: |
