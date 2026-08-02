@@ -16,7 +16,7 @@
     <audio
         v-if="ui.keepAliveEnabled"
         ref="aliveAudioRef"
-        :src="ALIVE_WAV"
+        :src="SILENT_WAV"
         loop
     ></audio>
   </div>
@@ -26,15 +26,12 @@
 import { ref, computed, watch, onMounted } from 'vue';
 import { usePlayerStore } from '../stores/player';
 import { useUiStore } from '../stores/ui';
-import { useAudio } from '../composables/useAudio';
+import { useAudio, SILENT_WAV } from '../composables/useAudio';
 
 const player = usePlayerStore();
 const ui = useUiStore();
 const audioRef = ref(null);
 const aliveAudioRef = ref(null);
-
-// 极弱底噪 WAV (人耳难以察觉)
-const ALIVE_WAV = 'data:audio/wav;base64,UklGRjIAAABXQVZFRm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YRAAAAAAAAAAAAAAAAD//w==';
 
 const {
   localProgress,

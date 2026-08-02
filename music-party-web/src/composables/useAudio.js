@@ -3,6 +3,13 @@
 import { ref, onMounted, onUnmounted, watch } from 'vue';
 import { useToast } from './useToast';
 
+// 静音 WAV（data-URI，无需网络加载）
+// 用于 iOS 音频解锁：iOS Safari/WKWebView 要求第一次带声播放必须在用户手势内同步触发，
+// 而本应用的播放是 WebSocket 异步回调触发的，天然不满足 → 会被 NotAllowedError 拦截。
+// 解法：监听首次用户手势，在手势内同步播放一次这个静音音频，解锁整个页面的音频会话，
+// 之后所有异步 play() 都会被放行（安卓 Chrome 没有这个限制，此逻辑对安卓无副作用）。
+export const SILENT_WAV = 'data:audio/wav;base64,UklGRjIAAABXQVZFRm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YRAAAAAAAAAAAAAAAAD//w==';
+
 export function useAudio(audioRef, playerStore) {
     const localProgress = ref(0);
     const isBuffering = ref(false);
@@ -59,6 +66,39 @@ export function useAudio(audioRef, playerStore) {
         }
     };
 
+    // === iOS 音频解锁 ===
+    // 监听页面上第一次用户手势（touch/click），在手势内同步播放静音音频解锁会话。
+    // 这样之后 WebSocket 异步推送的切歌/播放都会被放行，iOS 上也能听到声音。
+    let unlockAudioEl = null;
+    let unlockHandlersBound = false;
+
+    const unlockIosAudio = () => {
+        // 1. 静音音频在手势内播放 → 解锁音频会话（不碰主播放器的 src）
+        if (!unlockAudioEl) unlockAudioEl = new Audio(SILENT_WAV);
+        unlockAudioEl.play().catch(() => {});
+
+        // 2. 如果已有歌曲且房间在播放，直接在手势内播放，立即出声
+        if (audioRef.value && playerStore.nowPlaying?.music?.url && !playerStore.isPaused) {
+            audioRef.value.play().catch(() => {});
+        }
+    };
+
+    const handleUnlockGesture = () => unlockIosAudio();
+
+    const bindUnlockListeners = () => {
+        if (unlockHandlersBound) return;
+        unlockHandlersBound = true;
+        // capture 阶段监听：即使子元素 stopPropagation 也能触发
+        window.addEventListener('touchend', handleUnlockGesture, { capture: true, once: true });
+        window.addEventListener('click', handleUnlockGesture, { capture: true, once: true });
+    };
+
+    const unbindUnlockListeners = () => {
+        window.removeEventListener('touchend', handleUnlockGesture, { capture: true });
+        window.removeEventListener('click', handleUnlockGesture, { capture: true });
+        unlockHandlersBound = false;
+    };
+
     // 尝试播放并处理浏览器拦截
     const safePlay = async () => {
         if (!audioRef.value || !playerStore.nowPlaying) return;
@@ -72,6 +112,8 @@ export function useAudio(audioRef, playerStore) {
             // NotAllowedError 是浏览器由于缺乏用户交互而拦截
             if (e.name === 'NotAllowedError') {
                 console.warn("Autoplay blocked. User interaction required.");
+                // 兜底：若解锁监听没挂上（或已被消费），在下一次用户手势时解锁并重试
+                bindUnlockListeners();
             } else if (e.name !== 'AbortError') {
                 console.warn("Play failed:", e);
             }
@@ -170,6 +212,7 @@ export function useAudio(audioRef, playerStore) {
 
     // === 5. 进度条同步 ===
     onMounted(() => {
+        bindUnlockListeners();
         document.addEventListener('visibilitychange', handleVisibilityChange);
         window.addEventListener('online', handleNetworkChange);
 
@@ -218,6 +261,7 @@ export function useAudio(audioRef, playerStore) {
     });
 
     onUnmounted(() => {
+        unbindUnlockListeners();
         document.removeEventListener('visibilitychange', handleVisibilityChange);
         window.removeEventListener('online', handleNetworkChange);
         clearInterval(syncTimer);
