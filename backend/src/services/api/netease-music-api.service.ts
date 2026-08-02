@@ -116,12 +116,12 @@ export class NeteaseMusicApiService implements IMusicApiService, OnModuleInit {
     return musicList;
   }
 
-  async getPlayableMusic(musicId: string): Promise<PlayableMusic> {
+  async getPlayableMusic(musicId: string, level?: string): Promise<PlayableMusic> {
     this.ensureConfigured();
     const musicDetails = await this.getMusicDetails(musicId);
     const urlJson = await this.getJson(
       '/song/url/v1',
-      { id: musicId, level: this.quality, cookie: this.getCookie() },
+      { id: musicId, level: level ?? this.quality, cookie: this.getCookie() },
       'get song URL',
     );
     const url = urlJson.data?.[0]?.url ?? '';

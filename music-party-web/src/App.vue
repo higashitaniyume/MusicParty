@@ -5,6 +5,17 @@
 
   <div class="h-screen w-screen overflow-hidden font-sans">
     <AudioEngine />
+
+    <!-- iOS 自动播放被拦截时的恢复播放浮层 -->
+    <!-- 注意放在 App 层而不是播放器里：lite 模式下播放器槽位不渲染，按钮必须全局可见 -->
+    <button
+        v-if="player.isPlayBlocked"
+        @click="player.forcePlay()"
+        class="fixed left-1/2 -translate-x-1/2 bottom-28 z-[200] flex items-center gap-2 px-5 py-3 bg-accent text-white font-bold rounded-sm shadow-lg animate-pulse chamfer-tl"
+    >
+      <RefreshCw class="w-5 h-5" />
+      恢复播放
+    </button>
     <!-- 1. 认证遮罩 -->
     <AuthOverlay @unlocked="userStore.isAuthPassed = true" v-if="!userStore.isAuthPassed" />
 
@@ -49,6 +60,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { useEventListener } from '@vueuse/core';
+import { RefreshCw } from 'lucide-vue-next';
 import { usePlayerStore } from './stores/player';
 import { useUserStore } from './stores/user';
 import { useUiStore } from './stores/ui';

@@ -4,10 +4,9 @@ import { ref, onMounted, onUnmounted, watch } from 'vue';
 import { useToast } from './useToast';
 
 // 静音 WAV（data-URI，无需网络加载）
-// 用于 iOS 音频解锁：iOS Safari/WKWebView 要求第一次带声播放必须在用户手势内同步触发，
-// 而本应用的播放是 WebSocket 异步回调触发的，天然不满足 → 会被 NotAllowedError 拦截。
-// 解法：监听首次用户手势，在手势内同步播放一次这个静音音频，解锁整个页面的音频会话，
-// 之后所有异步 play() 都会被放行（安卓 Chrome 没有这个限制，此逻辑对安卓无副作用）。
+// 仅用于保活音轨（AudioEngine，非 iOS 平台）。
+// 注意：不能用来做 iOS 手势解锁 —— 播放静音音频会把 iOS 音频会话锁进"无声播放"状态，
+// 之后 play() 全部"成功"但不出声，且前端检测不到。iOS 解锁必须播放真实音频。
 export const SILENT_WAV = 'data:audio/wav;base64,UklGRjIAAABXQVZFRm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YRAAAAAAAAAAAAAAAAD//w==';
 
 export function useAudio(audioRef, playerStore) {
@@ -15,9 +14,12 @@ export function useAudio(audioRef, playerStore) {
     const isBuffering = ref(false);
     const retryCount = ref(0);
     const isErrorState = ref(false);
+    // iOS 自动播放被拦截（服务器在播但音频元素起不来）→ 播放器显示"恢复播放"按钮
+    const isPlayBlocked = ref(false);
     const { info, error, success } = useToast();
     let syncTimer = null;
     let wakeLock = null;
+    let stuckTicks = 0;
 
     // 请求唤醒锁 (防止 WebSocket 断连)
     const requestWakeLock = async () => {
@@ -67,26 +69,18 @@ export function useAudio(audioRef, playerStore) {
     };
 
     // === iOS 音频解锁 ===
-    // 监听页面上第一次用户手势（touch/click），在手势内同步播放音频解锁会话。
-    // 这样之后 WebSocket 异步推送的切歌/播放都会被放行，iOS 上也能听到声音。
-    // 注意：始终只操作主播放器元素 —— iOS 同一时刻只允许一个 audio 元素出声，
-    // 额外的一次性静音元素也会与主播放器争抢会话（保活音轨同理，已在 AudioEngine 中按平台禁用）。
+    // iOS Safari/WKWebView 只认真实声音：play() 必须在用户手势内同步播放"真实音频"才算数。
+    // 监听页面上第一次用户手势：若有歌曲在手势内直接播；没有歌曲就什么都不做，
+    // 等歌曲到达后异步 play() 会被拦（NotAllowedError）→ 播放器亮出"恢复播放"按钮，
+    // 用户点击（手势）播放真实歌曲 → 解锁 + 出声，之后所有异步切歌都会被放行。
     let unlockHandlersBound = false;
 
     const unlockIosAudio = () => {
         const el = audioRef.value;
         if (!el) return;
-
+        // 已有歌曲：直接在手势内播放主播放器，立即出声。
+        // 若房间处于暂停，200ms 的同步循环会立刻重新暂停（短暂出声可接受）。
         if (playerStore.nowPlaying?.music?.url) {
-            // 已有歌曲：直接在手势内播放主播放器，立即出声。
-            // 若房间处于暂停，200ms 的同步循环会立刻重新暂停（短暂出声可接受）。
-            el.play().catch(() => {});
-            return;
-        }
-
-        // 还没有歌曲：临时用静音 WAV 完成解锁，真实歌曲到达后 Vue 会更新 src 并走 canplay 流程
-        if (!el.src) {
-            el.src = SILENT_WAV;
             el.play().catch(() => {});
         }
     };
@@ -114,18 +108,43 @@ export function useAudio(audioRef, playerStore) {
         try {
             await audioRef.value.play();
             isErrorState.value = false;
+            isPlayBlocked.value = false;
             updateMediaSession();
             requestWakeLock();
         } catch (e) {
             // NotAllowedError 是浏览器由于缺乏用户交互而拦截
             if (e.name === 'NotAllowedError') {
                 console.warn("Autoplay blocked. User interaction required.");
+                isPlayBlocked.value = true;
                 // 兜底：若解锁监听没挂上（或已被消费），在下一次用户手势时解锁并重试
                 bindUnlockListeners();
             } else if (e.name !== 'AbortError') {
                 console.warn("Play failed:", e);
             }
         }
+    };
+
+    // iOS 恢复播放：用户点击播放器按钮（手势内同步 play()），
+    // 既解锁音频会话也立即出声 —— 这是 iOS 上唯一 100% 可靠的恢复方式
+    const forcePlay = () => {
+        if (!audioRef.value || !playerStore.nowPlaying) return;
+        const el = audioRef.value;
+        // 元素处于错误/未就绪状态时，先重新加载再播放
+        if (el.error || el.readyState === 0) {
+            el.load();
+        }
+        el.play().then(() => {
+            isPlayBlocked.value = false;
+            isErrorState.value = false;
+            updateMediaSession();
+            requestWakeLock();
+        }).catch((e) => {
+            if (e.name === 'NotAllowedError') {
+                isPlayBlocked.value = true;
+            } else if (e.name !== 'AbortError') {
+                console.warn("Force play failed:", e);
+            }
+        });
     };
 
     // === 1. 监听资源加载 (canplay) ===
@@ -146,6 +165,7 @@ export function useAudio(audioRef, playerStore) {
         if (!audioRef.value) return;
         if (newPaused) {
             audioRef.value.pause();
+            isPlayBlocked.value = false;
             navigator.mediaSession.playbackState = 'paused';
             releaseWakeLock();
         } else {
@@ -242,6 +262,21 @@ export function useAudio(audioRef, playerStore) {
                 localProgress.value = targetTime;
             }
 
+            // 自动播放被拦截检测：服务器在播，但音频元素却一直停着（iOS 常见）。
+            // 覆盖两种情况：play() 被拦（元素就绪但 paused），或加载失败（error 状态）。
+            // 持续约 1.6s 后标记 blocked，播放器按钮会变成"恢复播放"。
+            if (!playerStore.isPaused && !isBuffering.value) {
+                if (audioRef.value && audioRef.value.paused && (audioRef.value.readyState >= 2 || audioRef.value.error)) {
+                    stuckTicks++;
+                    if (stuckTicks >= 8) {
+                        isPlayBlocked.value = true;
+                    }
+                } else {
+                    stuckTicks = 0;
+                    if (isPlayBlocked.value) isPlayBlocked.value = false;
+                }
+            }
+
             // 3. 强行同步逻辑 (纠偏)
             if (audioRef.value && !isBuffering.value && !isErrorState.value) {
                 // 如果是暂停状态，强制对齐
@@ -280,7 +315,9 @@ export function useAudio(audioRef, playerStore) {
         localProgress,
         isBuffering,
         isErrorState,
+        isPlayBlocked,
         retryCount,
+        forcePlay,
         handleError,
         checkAutoPlay
     };

@@ -33,6 +33,8 @@ export const usePlayerStore = defineStore('player', () => {
     const localProgress = ref(0);
     const isBuffering = ref(false);
     const isErrorState = ref(false);
+    // iOS 自动播放被拦截（服务器在播但音频元素起不来）时置 true，播放器显示"恢复播放"按钮
+    const isPlayBlocked = ref(false);
 
     // 投票切歌相关
     const isVoteSkipEnabled = ref(false);
@@ -159,6 +161,12 @@ export const usePlayerStore = defineStore('player', () => {
         }
     };
 
+    // --- iOS 恢复播放 ---
+    // 播放器按钮点击时调用：由 AudioEngine 注册真正的实现（用户手势内同步 play()）
+    let forcePlayHandler = null;
+    const registerForcePlay = (fn) => { forcePlayHandler = fn; };
+    const forcePlay = () => forcePlayHandler?.();
+
     // --- 指令发送 ---
     const playNext = () => requireAuth() && checkCooldown() && socketService.send(WS_DEST.PLAYER_NEXT);
     const togglePause = () => requireAuth() && checkCooldown() && socketService.send(WS_DEST.PLAYER_PAUSE);
@@ -203,9 +211,10 @@ export const usePlayerStore = defineStore('player', () => {
     return {
         nowPlaying, queue, isPaused, playMode, isShuffle, isRepeatOne, isFairShuffle, allowOfflineShuffle, config,
         isPauseLocked, isSkipLocked, isPlayModeLocked, connected, isLoading, lyricText,
-        localProgress, isBuffering, isErrorState, streamListenerCount, streamActive,
+        localProgress, isBuffering, isErrorState, isPlayBlocked, streamListenerCount, streamActive,
         isVoteSkipEnabled, voteSkipThreshold, voteSkipWaitTime, currentVotes, eligibleUsers,
         connect, tryReconnect, getCurrentProgress, syncState, // 导出 syncState
+        forcePlay, registerForcePlay,
         playNext, togglePause, cyclePlayMode,
         enqueue, enqueuePlaylist, topSong, removeSong,
         bindAccount, renameUser, sendChatMessage, sendLike

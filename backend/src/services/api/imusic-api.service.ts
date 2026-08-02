@@ -4,7 +4,7 @@ import { Music, PlayableMusic, Playlist, UserSearchResult } from '../../dto/dto'
 export interface IMusicApiService {
   getPlatformName(): string;
   searchMusic(keyword: string): Promise<Music[]>;
-  getPlayableMusic(musicId: string): Promise<PlayableMusic>;
+  getPlayableMusic(musicId: string, level?: string): Promise<PlayableMusic>;
   getUserPlaylists(userId: string): Promise<Playlist[]>;
   getPlaylistMusics(playlistId: string, offset: number, limit: number): Promise<Music[]>;
   searchUsers(keyword: string): Promise<UserSearchResult[]>;

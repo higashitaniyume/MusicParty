@@ -7,6 +7,10 @@ export const musicApi = {
     // 获取歌词
     getLyric: (platform, songId) => client.get(`/api/music/lyric/${platform}/${songId}`),
 
+    // 按音质获取播放直链（iOS 无法播 FLAC 时用 level=higher/standard 拿 mp3）
+    getPlayableUrl: (platform, songId, level) =>
+        client.get(`/api/music/url/${platform}/${songId}`, { params: { level } }),
+
     // 获取用户歌单
     getUserPlaylists: (platform, userId) => client.get(`/api/user/playlists/${platform}/${userId}`),
 

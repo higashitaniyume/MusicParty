@@ -44,9 +44,12 @@
 
         <!-- 时间显示 -->
         <div class="hidden md:block font-mono text-xs text-medical-800/60 flex-shrink-0 ml-2">
-           <span v-if="player.isLoading" class="text-accent animate-pulse">SYNCING SERVER...</span>
-           <span v-if="player.isBuffering" class="animate-pulse text-accent">BUFFERING...</span>
-           <span v-else>{{ formatDuration(player.localProgress) }} / {{ formatDuration(nowPlaying?.music.duration || 0) }}</span>
+           <span v-if="player.isPlayBlocked" class="text-accent animate-pulse font-bold">TAP ▶ TO RESUME</span>
+           <template v-else>
+             <span v-if="player.isLoading" class="text-accent animate-pulse">SYNCING SERVER...</span>
+             <span v-if="player.isBuffering" class="animate-pulse text-accent">BUFFERING...</span>
+             <span v-else>{{ formatDuration(player.localProgress) }} / {{ formatDuration(nowPlaying?.music.duration || 0) }}</span>
+           </template>
         </div>
       </div>
 
@@ -92,8 +95,9 @@
           <Shuffle v-else-if="player.playMode === 'SHUFFLE'" class="w-4 h-4" />
           <Repeat1 v-else class="w-4 h-4" />
         </button>
-         <button id="tutorial-pause-mobile" @click="player.togglePause" :disabled="player.isPauseLocked && !player.isPaused" class="p-2 bg-medical-100 rounded-sm disabled:opacity-50">
+         <button id="tutorial-pause-mobile" @click="player.isPlayBlocked ? player.forcePlay() : player.togglePause()" :disabled="player.isPauseLocked && !player.isPaused && !player.isPlayBlocked" class="p-2 rounded-sm disabled:opacity-50" :class="player.isPlayBlocked ? 'bg-accent animate-pulse' : 'bg-medical-100'">
              <Lock v-if="player.isPauseLocked && !player.isPaused" class="w-4 h-4 text-medical-400" />
+             <RefreshCw v-else-if="player.isPlayBlocked" class="w-4 h-4" />
              <template v-else>
                  <Play v-if="player.isPaused" class="w-4 h-4" />
                  <Pause v-else class="w-4 h-4" />
@@ -129,13 +133,16 @@
             <Repeat1 v-else class="w-5 h-5" />
         </button>
         
-        <button 
+        <button
             id="tutorial-pause"
-            @click="player.togglePause" 
-            :disabled="player.isPauseLocked && !player.isPaused"
-            class="w-10 h-10 bg-medical-900 text-white flex items-center justify-center hover:bg-accent transition-colors chamfer-tl disabled:opacity-50 disabled:hover:bg-medical-900 disabled:cursor-not-allowed"
+            @click="player.isPlayBlocked ? player.forcePlay() : player.togglePause()"
+            :disabled="player.isPauseLocked && !player.isPaused && !player.isPlayBlocked"
+            class="w-10 h-10 text-white flex items-center justify-center transition-colors chamfer-tl disabled:opacity-50 disabled:hover:bg-medical-900 disabled:cursor-not-allowed"
+            :class="player.isPlayBlocked ? 'bg-accent animate-pulse' : 'bg-medical-900 hover:bg-accent'"
+            :title="player.isPlayBlocked ? '点击恢复播放（iOS 自动播放被拦截）' : '播放/暂停'"
         >
             <Lock v-if="player.isPauseLocked && !player.isPaused" class="w-4 h-4 text-white" />
+            <RefreshCw v-else-if="player.isPlayBlocked" class="w-4 h-4 fill-current" />
             <template v-else>
                 <Play v-if="player.isPaused" class="w-4 h-4 fill-current" />
                 <Pause v-else class="w-4 h-4 fill-current" />
@@ -201,7 +208,7 @@ import { usePlayerStore } from '../stores/player';
 import { useUiStore } from '../stores/ui';
 import { useUserStore } from '../stores/user';
 import { formatDuration } from '../utils/format';
-import { Download, ListOrdered, Repeat1, Shuffle, SkipForward, Play, Pause, Volume2, Volume1, VolumeX, ExternalLink, Zap, Lock } from 'lucide-vue-next';
+import { Download, ListOrdered, Repeat1, Shuffle, SkipForward, Play, Pause, Volume2, Volume1, VolumeX, ExternalLink, Zap, Lock, RefreshCw } from 'lucide-vue-next';
 import CoverImage from './CoverImage.vue';
 import { useToast } from '../composables/useToast';
 

@@ -69,4 +69,19 @@ export class ApiController {
   getLyric(@Param('platform') platform: string, @Param('musicId') musicId: string): Promise<string> {
     return this.getService(platform).getLyric(musicId);
   }
+
+  // 按音质取播放直链。iOS 无法播放 FLAC 时，前端用 level=higher/standard 拿 mp3 替代
+  @Get('music/url/:platform/:musicId')
+  async getMusicUrl(
+    @Param('platform') platform: string,
+    @Param('musicId') musicId: string,
+    @Query('level') level?: string,
+  ): Promise<{ url: string }> {
+    const allowedLevels = ['standard', 'higher', 'exhigh', 'lossless', 'hires'];
+    if (level != null && !allowedLevels.includes(level)) {
+      throw new ApiRequestException(`Invalid level: ${level}`);
+    }
+    const playable = await this.getService(platform).getPlayableMusic(musicId, level);
+    return { url: playable.url };
+  }
 }
