@@ -67,19 +67,27 @@ export function useAudio(audioRef, playerStore) {
     };
 
     // === iOS 音频解锁 ===
-    // 监听页面上第一次用户手势（touch/click），在手势内同步播放静音音频解锁会话。
+    // 监听页面上第一次用户手势（touch/click），在手势内同步播放音频解锁会话。
     // 这样之后 WebSocket 异步推送的切歌/播放都会被放行，iOS 上也能听到声音。
-    let unlockAudioEl = null;
+    // 注意：始终只操作主播放器元素 —— iOS 同一时刻只允许一个 audio 元素出声，
+    // 额外的一次性静音元素也会与主播放器争抢会话（保活音轨同理，已在 AudioEngine 中按平台禁用）。
     let unlockHandlersBound = false;
 
     const unlockIosAudio = () => {
-        // 1. 静音音频在手势内播放 → 解锁音频会话（不碰主播放器的 src）
-        if (!unlockAudioEl) unlockAudioEl = new Audio(SILENT_WAV);
-        unlockAudioEl.play().catch(() => {});
+        const el = audioRef.value;
+        if (!el) return;
 
-        // 2. 如果已有歌曲且房间在播放，直接在手势内播放，立即出声
-        if (audioRef.value && playerStore.nowPlaying?.music?.url && !playerStore.isPaused) {
-            audioRef.value.play().catch(() => {});
+        if (playerStore.nowPlaying?.music?.url) {
+            // 已有歌曲：直接在手势内播放主播放器，立即出声。
+            // 若房间处于暂停，200ms 的同步循环会立刻重新暂停（短暂出声可接受）。
+            el.play().catch(() => {});
+            return;
+        }
+
+        // 还没有歌曲：临时用静音 WAV 完成解锁，真实歌曲到达后 Vue 会更新 src 并走 canplay 流程
+        if (!el.src) {
+            el.src = SILENT_WAV;
+            el.play().catch(() => {});
         }
     };
 

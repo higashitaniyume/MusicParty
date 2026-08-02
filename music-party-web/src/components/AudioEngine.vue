@@ -14,7 +14,7 @@
 
     <!-- 极弱音轨保活 (Keep-Alive) -->
     <audio
-        v-if="ui.keepAliveEnabled"
+        v-if="ui.keepAliveEnabled && !IS_IOS"
         ref="aliveAudioRef"
         :src="SILENT_WAV"
         loop
@@ -32,6 +32,12 @@ const player = usePlayerStore();
 const ui = useUiStore();
 const audioRef = ref(null);
 const aliveAudioRef = ref(null);
+
+// iOS 上网页无法后台播放（系统会整体挂起页面），保活音轨毫无作用；
+// 且 iOS 同一时刻只允许一个 audio 元素出声，循环静音音轨会抢占音频会话，
+// 导致主播放器无声（曾出现：手势解锁后保活音轨成功播放，手动切歌全部没声音）。
+// 因此 iOS 上完全禁用保活音轨。
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 const {
   localProgress,
@@ -56,7 +62,7 @@ watch(isErrorState, (val) => {
 
 // 监听播放状态以维持保活音轨
 watch(() => player.isPaused, (paused) => {
-  if (!paused && ui.keepAliveEnabled) {
+  if (!paused && ui.keepAliveEnabled && !IS_IOS) {
     aliveAudioRef.value?.play().catch(() => {});
   } else {
     aliveAudioRef.value?.pause();
@@ -80,7 +86,7 @@ onMounted(() => {
     audioRef.value.volume = ui.volume;
   }
   // 初始尝试播放保活音轨
-  if (!player.isPaused && ui.keepAliveEnabled) {
+  if (!player.isPaused && ui.keepAliveEnabled && !IS_IOS) {
     if (aliveAudioRef.value) {
       aliveAudioRef.value.volume = 0.001;
       aliveAudioRef.value.play().catch(() => {});
