@@ -1,9 +1,8 @@
-#  Music Party 
+# Music Party
+
 > 一个高颜值的实时在线听歌Web应用。
 >
-> *本项目参考自 [EveElseIf/MusicParty](https://github.com/EveElseIf/MusicParty)，85%的代码通过vibe coding完成开发。*
-> 
-> [演示地址](https://music.thornex.uk/)  [视频演示](https://www.bilibili.com/video/BV1LCVJ6QEmk)
+> **本仓库是 [PluvIIter/MusicParty](https://github.com/PluvIIter/MusicParty) 的 fork，原项目为 [EveElseIf/MusicParty](https://github.com/EveElseIf/MusicParty)。** 在保留原项目全部功能的基础上，本分支进行了二次开发与修复，主要改动见[本 Fork 的主要改动](#本-fork-的主要改动)。
 
 ***
 
@@ -15,14 +14,12 @@
 
 （本项目并非“破解版”，对于VIP歌曲/高音质等会员内容，需要具有相应资格账号的cookie来获取，下方有获取cookie的教程）
 
-<img width="1778" height="1080" alt="image" src="https://github.com/user-attachments/assets/64d7f5d1-9837-43ab-8c1b-dad78361b348" />
-
 ## 核心特性
 
 *   **多平台支持**：
     *   **网易云音乐**：支持搜索、歌单导入。
         * 网易云的API实现依赖[NeteaseCloudMusicApi](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)。
-    *   **Bilibili**：支持搜索、收藏夹导入。 
+    *   **Bilibili**：支持搜索、收藏夹导入。
         * 注意：b站源由于防盗链问题，方案是先下载本地缓存，然后由服务器将音频提供给用户，可能会占用较多网络带宽，消耗大量流量。
         * 此外，b站源风控现象严重，极不稳定，建议能用网易云就用网易云。
 *   **精准同步**：基于 WebSocket (STOMP) 的状态分发，结合前端追帧，实现播放状态、进度、歌单、歌词的实时同步。
@@ -42,7 +39,7 @@
 
 ```bash
 # 下载配置
-curl -sSL https://raw.githubusercontent.com/pluviiter/MusicParty/main/docker-compose.yml > docker-compose.yml
+curl -sSL https://raw.githubusercontent.com/higashitaniyume/MusicParty/main/docker-compose.yml > docker-compose.yml
 
 # 修改配置（填写密码、Cookie 等）
 vi docker-compose.yml
@@ -62,7 +59,7 @@ docker run -d \
   -e ADMIN_PASSWORD=admin123 \
   -e NETEASE_API_URL=http://your-api-ip:3000 \
   -e BASE_URL=http://localhost:8848 \
-  -e APP_AUTHOR_NAME="ThorNex" \
+  -e APP_AUTHOR_NAME="HYumerin" \
   -e APP_BACK_WORDS="MUSIC PARTY" \
   -e NETEASE_COOKIE="" \
   -e BILIBILI_SESSDATA="" \
@@ -109,10 +106,9 @@ docker run -d \
 ## Windows 启动器
 
 如果你想在 Windows 上快速运行，而不想折腾 Docker、Java 或 Node.js 环境，可以使用 **一键启动器**。
-<img width="1010" height="713" alt="Snipaste_2026-05-21_10-45-11" src="https://github.com/user-attachments/assets/2402f66e-4a52-423f-a32c-c0478c84a283" />
 
 ### 获取与使用
-1.  前往 [GitHub Releases](https://github.com/pluviiter/MusicParty/releases) 下载最新的 `MusicParty.exe`。
+1.  前往 [GitHub Releases](https://github.com/higashitaniyume/MusicParty/releases) 下载最新的 `MusicParty.exe`。
 2.  将 `MusicParty.exe` 放置在你喜欢的文件夹中。
 3.  **直接双击运行**：
     *   启动器会自动释放内置的 Node.js 运行时、网易云 API 服务以及 TypeScript 核心程序。
@@ -124,7 +120,6 @@ docker run -d \
 ---
 
 ## 房间密码
-<img width="622" height="427" alt="Image_2026-05-21_10-53-45_s10ixfb1 qoj" src="https://github.com/user-attachments/assets/1f5eeb44-4a21-4dc5-8399-753b9f16b88a" />
 
 部署后首次启动需要设置房间密码，其他成员只有使用密码才能进入。
 也可以设置为public公开，此时无需密码即可进入。
@@ -162,7 +157,6 @@ docker run -d \
 
 ## 管理员面板
 在聊天窗口输入//admin并输入管理员密码后，可以进入管理员面板修改配置。
-<img width="1254" height="823" alt="Image_2026-05-21_16-14-47_uvmklady ree" src="https://github.com/user-attachments/assets/9ea3ffac-0db0-434d-a972-642a8cec89bd" />
 
 * 修改部署时的配置参数。
 * 锁定播放，切歌，随机按钮以防止用户滥用。（建议保持播放按钮锁定，防止某一个用户因为卸下耳机等行为导致的自动暂停）
@@ -196,11 +190,21 @@ docker run -d \
 ## Cookie凭证获取
 * **网易云**
 浏览器打开网易云音乐，登录，按F12开启控制台，选择网络，然后点击我的音乐，在控制台中寻找playlist开头的请求，然后找到Cookie，将所有内容复制。
-<img width="1604" height="1084" alt="image" src="https://github.com/user-attachments/assets/afa77005-aebd-4120-90f3-ccddb2370712" />
 
 * **bilibili**
 浏览器打开bilibili，登录，进入我的收藏页面，按F12开启控制台，选择网络，然后收藏夹翻页，在控制台中寻找lsit开头的请求，然后找到Cookie，在内容中寻找SESSDATA，复制 = 后面到 ; 之前的所有内容。
-<img width="1959" height="1084" alt="image" src="https://github.com/user-attachments/assets/67cebc9d-bfd5-4ec6-ae17-1922b2a175e9" />
+
+---
+
+## 本 Fork 的主要改动
+
+* 后端由 Java / Spring Boot 迁移为 **TypeScript / NestJS**（含自实现 STOMP 1.2 WebSocket 服务端），部署产物与本地开发方式见下文。
+* 包管理器全面切换为 **pnpm**（`packageManager` 字段锁定版本）。
+* **iOS 浏览器播放兼容修复**：
+  * 自动播放策略适配：首次用户手势内完成音频会话解锁；
+  * 播放被系统拦截时，播放器显示"恢复播放"按钮，点击后在手势内播放真实音频（iOS 上 100% 可靠）；
+  * 网易云 FLAC 歌曲在 iOS 上自动降级为 mp3（新增 `GET /api/music/url/:platform/:musicId?level=` 接口），不影响其他设备的音质。
+* Windows 一键启动器（Wails）与 Docker 三阶段构建、GitHub Actions CI（镜像 `hyumerin/music-party`）。
 
 ---
 
@@ -256,4 +260,4 @@ Windows 一键启动器的本地构建请参考根目录下的 `build-local.ps1`
 
 ## License
 
-MIT License
+MIT License。原项目 [EveElseIf/MusicParty](https://github.com/EveElseIf/MusicParty) 同样基于 MIT License 开源。
