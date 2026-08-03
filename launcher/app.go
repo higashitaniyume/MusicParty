@@ -143,11 +143,14 @@ func (a *App) StartServices() {
 	binDir := a.getBinDir()
 
 	// 1. 启动 Netease API
+	// 注意：netease-api.exe 是 pkg 打包的 node 应用，会读取 PORT 环境变量并覆盖 -p 参数。
+	// 通过子进程独立环境变量强制 PORT=3000（与下方 NETEASE_API_URL 一致），
+	// 不能用 os.Setenv 全局设置（StartProcess 是异步 goroutine，存在读写竞态）。
 	apiExe := filepath.Join(binDir, "netease-api.exe")
 	if runtime.GOOS != "windows" {
 		apiExe = filepath.Join(binDir, "netease-api")
 	}
-	a.manager.StartProcess("NETEASE_API", apiExe, "-p", "3000")
+	a.manager.StartProcess("NETEASE_API", apiExe, []string{"-p", "3000"}, map[string]string{"PORT": "3000"})
 
 	// 2. 启动 Node 后端 (TypeScript)
 	nodeExe := filepath.Join(binDir, "node", "node.exe")
@@ -169,7 +172,7 @@ func (a *App) StartServices() {
 	os.Setenv("NETEASE_COOKIE", a.cfg.NeteaseCookie)
 	os.Setenv("NETEASE_QUALITY", a.cfg.NeteaseQuality)
 	os.Setenv("NETEASE_ENABLED", fmt.Sprintf("%v", a.cfg.NeteaseEnabled))
-	os.Setenv("BILIBILI_SESSDATA", a.cfg.BiliSessData)
+	os.Setenv("BILIBILI_COOKIE", a.cfg.BiliCookie)
 	os.Setenv("BILIBILI_ENABLED", fmt.Sprintf("%v", a.cfg.BilibiliEnabled))
 	os.Setenv("QUEUE_MAX_SIZE", fmt.Sprintf("%d", a.cfg.QueueMaxSize))
 	os.Setenv("QUEUE_HISTORY_SIZE", fmt.Sprintf("%d", a.cfg.QueueHistorySize))
@@ -189,7 +192,7 @@ func (a *App) StartServices() {
 
 	args := []string{serverPath}
 
-	a.manager.StartProcess("NODE_SERVER", nodeExe, args...)
+	a.manager.StartProcess("NODE_SERVER", nodeExe, args, nil)
 }
 
 func (a *App) getBinDir() string {

@@ -5,11 +5,19 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"sync"
-	"runtime"
-	"syscall"
 )
+
+/** 将 map 形式的环境变量转换为 "KEY=VALUE" 切片 */
+func envToSlice(env map[string]string) []string {
+	result := make([]string, 0, len(env))
+	for k, v := range env {
+		result = append(result, k+"="+v)
+	}
+	return result
+}
 
 type ProcessStatus struct {
 	Name    string `json:"name"`
@@ -35,25 +43,25 @@ func NewServiceManager() *ServiceManager {
 	}
 }
 
-func (m *ServiceManager) StartProcess(name string, command string, args ...string) {
+// StartProcess 启动一个服务子进程。
+// extraEnv 为 nil 时继承启动器当前环境变量；否则追加到子进程环境（如给 netease-api 单独指定 PORT）。
+func (m *ServiceManager) StartProcess(name string, command string, args []string, extraEnv map[string]string) {
 	m.wg.Add(1)
 	m.setStatus(name, true)
-	
+
 	go func() {
 		defer m.wg.Done()
 		defer m.setStatus(name, false)
-		
+
 		m.LogChannel <- fmt.Sprintf("[SYSTEM] Starting %s...", name)
 		cmd := exec.CommandContext(m.ctx, command, args...)
-		
-		// 隐藏 Windows 命令行窗口
-		if runtime.GOOS == "windows" {
-			cmd.SysProcAttr = &syscall.SysProcAttr{
-				HideWindow:    true,
-				CreationFlags: 0x08000000, // CREATE_NO_WINDOW
-			}
+		if extraEnv != nil {
+			cmd.Env = append(os.Environ(), envToSlice(extraEnv)...)
 		}
-		
+
+		// 子进程启动属性（Windows 下隐藏命令行窗口，由平台文件实现）
+		cmd.SysProcAttr = newSysProcAttr()
+
 		stdout, _ := cmd.StdoutPipe()
 		stderr, _ := cmd.StderrPipe()
 		
@@ -64,7 +72,11 @@ func (m *ServiceManager) StartProcess(name string, command string, args ...strin
 			m.LogChannel <- fmt.Sprintf("[%s ERROR] Failed to start: %v", name, err)
 			return
 		}
-		
+
+		// 挂入作业对象：launcher 被强杀/崩溃时系统自动终止子进程，防孤儿进程占用端口
+		ensureJob()
+		assignToJob(uint32(cmd.Process.Pid))
+
 		cmd.Wait()
 		m.LogChannel <- fmt.Sprintf("[SYSTEM] %s exited.", name)
 	}()
