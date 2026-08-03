@@ -87,6 +87,10 @@ jobs:
             music-party-web/pnpm-lock.yaml
             backend/pnpm-lock.yaml
 
+      # runner 镜像已不再预装 pnpm，用 corepack 按 package.json 的 packageManager 字段启用
+      - name: Enable pnpm via corepack
+        run: corepack enable
+
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
