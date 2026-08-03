@@ -15,11 +15,21 @@ interface CacheEntry {
   originalUrl: string | null;
 }
 
+/**
+ * 下载源：URL + 文件扩展名。
+ * 扩展名随源变化（如 DASH 音频 .m4a、html5 兜底 MP4 .mp4），
+ * 因此无法在提交任务时预先固定。
+ */
+export interface DownloadSource {
+  url: string;
+  extension: string;
+}
+
 interface DownloadTask {
   musicId: string;
-  urlProvider: () => Promise<string>;
+  /** 提供下载源（URL + 扩展名）的异步函数，链接可能是动态获取的 */
+  sourceProvider: () => Promise<DownloadSource>;
   headers: Record<string, string>;
-  extension: string;
 }
 
 /**
@@ -65,13 +75,12 @@ export class LocalCacheService implements OnModuleInit {
 
   /**
    * 提交下载任务
-   * @param urlProvider 提供下载链接（链接可能是动态获取的）
+   * @param sourceProvider 提供下载源（URL + 扩展名）的异步函数，链接可能是动态获取的
    */
   submitDownload(
     musicId: string,
-    urlProvider: () => Promise<string>,
+    sourceProvider: () => Promise<DownloadSource>,
     headers: Record<string, string>,
-    extension: string,
   ): void {
     const existing = this.cacheIndex.get(musicId);
     if (existing != null && existing.status === CacheStatus.COMPLETED) {
@@ -98,7 +107,7 @@ export class LocalCacheService implements OnModuleInit {
 
     this.eventBus.publish('downloadStatus', new DownloadStatusEvent(musicId));
 
-    this.downloadQueue.push({ musicId, urlProvider, headers, extension });
+    this.downloadQueue.push({ musicId, sourceProvider, headers });
     void this.processQueue();
   }
 
@@ -131,14 +140,14 @@ export class LocalCacheService implements OnModuleInit {
     this.eventBus.publish('downloadStatus', new DownloadStatusEvent(task.musicId));
 
     try {
-      const url = await task.urlProvider();
-      entry.originalUrl = url;
-      const fileName = task.musicId + task.extension;
+      const source = await task.sourceProvider();
+      entry.originalUrl = source.url;
+      const fileName = task.musicId + source.extension;
       entry.fileName = fileName;
       const destPath = path.join(LocalCacheService.CACHE_DIR, fileName);
 
       const chunks: Buffer[] = [];
-      await httpDownload(url, task.headers, (chunk) => chunks.push(chunk));
+      await httpDownload(source.url, task.headers, (chunk) => chunks.push(chunk));
 
       fs.writeFileSync(destPath, Buffer.concat(chunks));
       const size = fs.statSync(destPath).size;

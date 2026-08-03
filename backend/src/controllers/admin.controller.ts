@@ -157,8 +157,8 @@ export class AdminController {
       this.neteaseMusicApiService.updateCookie(body.value);
       return { message: '网易云音乐凭据已更新' };
     } else if (body.platform.toLowerCase() === 'bilibili') {
-      this.bilibiliMusicApiService.updateSessdata(body.value);
-      return { message: 'Bilibili SessData 已更新' };
+      this.bilibiliMusicApiService.updateCookie(body.value);
+      return { message: 'Bilibili Cookie 已更新' };
     } else {
       this.badRequest();
     }

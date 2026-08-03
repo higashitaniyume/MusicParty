@@ -57,8 +57,23 @@ class NeteaseApiConfig {
 
 class BilibiliApiConfig {
   baseUrl = process.env.BILIBILI_BASE_URL ?? 'https://api.bilibili.com';
-  sessdata = process.env.BILIBILI_SESSDATA ?? '';
+  /** B站账号完整 Cookie（含 buvid3/SESSDATA/bili_jct 等），取代旧版 SESSDATA */
+  cookie = process.env.BILIBILI_COOKIE ?? '';
   enabled = (process.env.BILIBILI_ENABLED ?? 'true') !== 'false';
+}
+
+/** 直播流（radio）模块配置 */
+class StreamConfig {
+  /** 最大同时连接的收听者数量（按连接数，非唯一 IP） */
+  maxClients = Number(process.env.STREAM_MAX_CLIENTS ?? 100);
+  /** 每个收听者的缓冲队列容量（块数），chunkSizeBytes * bufferChunks ≈ 缓冲时长 */
+  bufferChunks = Number(process.env.STREAM_BUFFER_CHUNKS ?? 32);
+  /** ffmpeg 输出的分块大小（字节），默认 16KB */
+  chunkSizeBytes = Number(process.env.STREAM_CHUNK_SIZE_BYTES ?? 16384);
+  /** seek 判定阈值（毫秒）：与实时进度的漂移超过该值才重启转码 */
+  seekThresholdMs = Number(process.env.STREAM_SEEK_THRESHOLD_MS ?? 3000);
+  /** 流响应超时（毫秒），默认 24h。Node/Express 默认无 async 超时，但代理/客户端可能依赖此语义 */
+  emitterTimeoutMs = Number(process.env.STREAM_EMITTER_TIMEOUT_MS ?? 24 * 60 * 60 * 1000);
 }
 
 export class AppConfig {
@@ -83,6 +98,7 @@ export class AppConfig {
   auth = new AuthConfig();
   netease = new NeteaseApiConfig();
   bilibili = new BilibiliApiConfig();
+  stream = new StreamConfig();
 }
 
 export const appConfig = new AppConfig();

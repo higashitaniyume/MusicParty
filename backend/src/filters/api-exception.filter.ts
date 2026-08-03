@@ -1,12 +1,13 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiRequestException } from '../exceptions/api-request.exception';
+import { HttpError } from '../utils/http';
 
 /**
  * 全局异常过滤器，对应原 GlobalExceptionHandler。
- * - ApiRequestException（外部 API 相关） -> 502 {message, status}
+ * - ApiRequestException / HttpError（外部 API 相关） -> 502 {message, status}
  * - HttpException -> 保留 Nest 原始状态码与响应体（如 401/403/404）
- * - 其他异常 -> 500 {message, error, status}
+ * - 其他异常 -> 500 {message, error, status}（并打印日志，便于排查）
  */
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
@@ -19,7 +20,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    if (exception instanceof ApiRequestException) {
+    if (exception instanceof ApiRequestException || exception instanceof HttpError) {
       response.status(502).json({
         message: exception.message,
         status: 502,
@@ -37,6 +38,9 @@ export class ApiExceptionFilter implements ExceptionFilter {
       }
       return;
     }
+
+    // 保留原始异常日志：绝不掩盖真实根因（对应 GlobalExceptionHandler 的 log.error）
+    console.error('[EXCEPTION] Unhandled error:', exception instanceof Error ? exception.stack : exception);
 
     response.status(500).json({
       message: 'An unexpected internal server error occurred.',

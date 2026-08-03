@@ -23,10 +23,13 @@ export function durationToMillis(durationStr: string | null | undefined): number
   return millis;
 }
 
-function buildRequest(uri: string, sessdata: string): { headers: Record<string, string> } {
+/**
+ * @param cookie 完整 Cookie 头（含 SESSDATA、buvid3、bili_ticket 等）
+ */
+function buildRequest(uri: string, cookie: string): { headers: Record<string, string> } {
   return {
     headers: {
-      Cookie: `SESSDATA=${sessdata}`,
+      Cookie: cookie,
       Referer: 'https://www.bilibili.com/',
       // B 站风控要求完整浏览器请求头，否则接口返回 412
       Accept: 'application/json, text/plain, */*',
@@ -42,18 +45,18 @@ function buildRequest(uri: string, sessdata: string): { headers: Record<string, 
 export async function getVideoCid(
   bvid: string,
   baseUrl: string,
-  sessdata: string,
+  cookie: string,
 ): Promise<string> {
-  const info = await getVideoInfo(bvid, baseUrl, sessdata);
+  const info = await getVideoInfo(bvid, baseUrl, cookie);
   return info.cid;
 }
 
 export async function getVideoDetails(
   bvid: string,
   baseUrl: string,
-  sessdata: string,
+  cookie: string,
 ): Promise<Music> {
-  const info = await getVideoInfo(bvid, baseUrl, sessdata);
+  const info = await getVideoInfo(bvid, baseUrl, cookie);
   return info.music;
 }
 
@@ -61,9 +64,9 @@ export async function getVideoDetails(
 export async function getVideoInfo(
   bvid: string,
   baseUrl: string,
-  sessdata: string,
+  cookie: string,
 ): Promise<BilibiliVideoInfo> {
-  const json = await httpGet(`${baseUrl}/x/web-interface/view?bvid=${bvid}`, buildRequest(bvid, sessdata));
+  const json = await httpGet(`${baseUrl}/x/web-interface/view?bvid=${bvid}`, buildRequest(bvid, cookie));
 
   if (json.code !== 0) {
     throw new ApiRequestException(`Could not get Bilibili video info: ${json.message ?? ''}`);

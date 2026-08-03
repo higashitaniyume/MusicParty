@@ -62,7 +62,7 @@ docker run -d \
   -e APP_AUTHOR_NAME="HYumerin" \
   -e APP_BACK_WORDS="MUSIC PARTY" \
   -e NETEASE_COOKIE="" \
-  -e BILIBILI_SESSDATA="" \
+  -e BILIBILI_COOKIE="" \
   -e QUEUE_MAX_SIZE=1000 \
   -e QUEUE_HISTORY_SIZE=50 \
   -e PLAYLIST_IMPORT_LIMIT=100 \
@@ -85,7 +85,7 @@ docker run -d \
 | `NETEASE_API_URL`         | 是  | NeteaseCloudMusicApi 的地址，Docker 部署时默认为 `http://netease-api:3000`。           |
 | `BASE_URL`                | 否  | 服务的域名（带协议）。用户获取直播流链接时，拼接在前面。默认为 `http://localhost:8848`。                    |
 | `BILIBILI_ENABLED`        | 否  | B站源是否开启。                                                                    |
-| `BILIBILI_SESSDATA`       | 否  | B站账号的 SESSDATA。配置后可支持高音质解析，减少风控。                                            |
+| `BILIBILI_COOKIE`         | 否  | B站账号的**完整 Cookie**（浏览器登录后复制的完整 Cookie 串，含 buvid3/SESSDATA/bili_jct 等）。不填仅 B站源不可用，不影响其他音乐源；填入后可用 B站源并解析高音质 DASH 音频。 |
 | `NETEASE_COOKIE`          | 否  | 网易云账号 Cookie。配置后可播放 VIP 歌曲及获取更高音质。                                          |
 | `NETEASE_QUALITY`         | 否  | 网易云音质等级。可选：`standard`, `higher`, `exhigh`, `lossless`, `hires`。默认 `exhigh`。 |
 | `QUEUE_MAX_SIZE`          | 否  | 播放队列最大长度，默认 `1000`。                                                         |
@@ -192,7 +192,7 @@ docker run -d \
 浏览器打开网易云音乐，登录，按F12开启控制台，选择网络，然后点击我的音乐，在控制台中寻找playlist开头的请求，然后找到Cookie，将所有内容复制。
 
 * **bilibili**
-浏览器打开bilibili，登录，进入我的收藏页面，按F12开启控制台，选择网络，然后收藏夹翻页，在控制台中寻找lsit开头的请求，然后找到Cookie，在内容中寻找SESSDATA，复制 = 后面到 ; 之前的所有内容。
+浏览器打开bilibili，登录，进入我的收藏页面，按F12开启控制台，选择网络，然后收藏夹翻页，在控制台中寻找list开头的请求，然后找到请求头中的 Cookie，将所有内容复制。
 
 ---
 
@@ -227,7 +227,7 @@ docker run -d \
 ### 后端 (TypeScript / NestJS)
 
 1.  环境要求：Node.js 18+、pnpm，并已部署 Netease Cloud Music Api。
-2.  配置：通过环境变量传入（与 Docker 部署的环境变量一致，参考上方表格），例如 `ADMIN_PASSWORD`、`NETEASE_API_URL`、`BILIBILI_SESSDATA` 等；也可以复制 `backend/.env.example` 为 `backend/.env` 填写。
+2.  配置：通过环境变量传入（与 Docker 部署的环境变量一致，参考上方表格），例如 `ADMIN_PASSWORD`、`NETEASE_API_URL`、`BILIBILI_COOKIE` 等；也可以复制 `backend/.env.example` 为 `backend/.env` 填写。
 3.  运行：
     ```bash
     cd backend

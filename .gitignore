@@ -27,3 +27,11 @@ cached_media/
 ### Launcher 构建产物 (CI/本地脚本生成) ###
 launcher/bin/
 launcher/build/
+
+### 运行时产物 ###
+# 运行日志
+/log.log
+# cloudflared 隧道二进制
+/cloudflared-windows-amd64.exe
+# 工具生成目录
+/.snow/

@@ -35,6 +35,12 @@ export async function httpGet(url: string, options: HttpOptions = {}): Promise<a
       },
       signal: controller.signal,
     });
+  } catch (e) {
+    // 网络层错误（DNS 失败 / 连接被拒 / 超时）：Node fetch 会抛 TypeError: fetch failed
+    // 包装为 HttpError(502)，避免裸 TypeError 变成无信息的 500
+    const cause = e instanceof Error && e.cause instanceof Error ? `: ${e.cause.message}` : '';
+    const msg = `API '${options.apiName ?? url}' request failed${cause}`;
+    throw new HttpError(msg, 502);
   } finally {
     clearTimeout(timer);
   }

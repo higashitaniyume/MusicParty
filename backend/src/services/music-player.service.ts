@@ -180,12 +180,19 @@ export class MusicPlayerService implements OnModuleInit {
       nextItem.status === QueueItemStatus.FAILED ||
       (statusMap.get(nextItem.music.id) === QueueItemStatus.FAILED)
     ) {
-      this.eventBus.publish(
-        'systemMessage',
-        new SystemMessageEvent(SystemMessageLevel.ERROR, PlayerAction.ERROR_LOAD, 'SYSTEM', nextItem.music.name),
+      // B站下载失败不直接跳过：getPlayableMusic 会尝试 html5 直连兜底，
+      // 兜底也失败时再由下方 getPlayableMusic 的错误处理器跳过该曲。
+      if (nextItem.music.platform.toLowerCase() !== 'bilibili') {
+        this.eventBus.publish(
+          'systemMessage',
+          new SystemMessageEvent(SystemMessageLevel.ERROR, PlayerAction.ERROR_LOAD, 'SYSTEM', nextItem.music.name),
+        );
+        this.playNextInQueue(); // 递归尝试下一首
+        return;
+      }
+      console.warn(
+        `[PLAYER] Bilibili download failed for ${nextItem.music.name}, attempting html5 direct-play rescue.`,
       );
-      this.playNextInQueue(); // 递归尝试下一首
-      return;
     }
 
     // 增加版本号，这表示"开始一次新的播放尝试"
@@ -906,7 +913,9 @@ export class MusicPlayerService implements OnModuleInit {
       }
     } else {
       // 场景 C: 流用户离开，且网页端也没人 -> 进入休眠
-      if (this.userService.getOnlineUserSummaries().length === 0) {
+      // 额外校验确无流连接：并发的 addListener 可能在旧监听者断开后才登记新连接，
+      // 此时陈旧的 StreamStatusEvent(false) 不应把播放器误送入休眠
+      if (this.userService.getOnlineUserSummaries().length === 0 && this.liveStreamService.getStreamConnectionCount() === 0) {
         this.enterIdleMode();
       }
     }

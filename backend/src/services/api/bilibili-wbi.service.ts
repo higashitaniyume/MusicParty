@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { appConfig } from '../../config/app.config';
 import { ApiRequestException } from '../../exceptions/api-request.exception';
 import { httpGet } from '../../utils/http';
 import { createHash } from 'crypto';
+import { BilibiliCookieService } from './bilibili-cookie.service';
 
 /**
  * B 站 WBI 签名服务，对应原 BilibiliWbiService。
+ * 优先复用 BilibiliCookieService 从 bili_ticket 响应中收割的 WBI key，
+ * 仅在无新鲜 key（每日更替）时退化为请求 /x/web-interface/nav 获取。
  * 编码规则与 Java URLEncoder 保持一致（! ' ( ) * ~ 等字符）。
  */
 @Injectable()
@@ -18,29 +20,41 @@ export class BilibiliWbiService {
     36, 20, 34, 44, 52,
   ];
 
-  private sessdata = appConfig.bilibili.sessdata;
-
   // 缓存密钥，避免每次请求都去拿 nav（1 小时刷新一次）
   private mixinKeyCache: string | null = null;
   private lastCacheTime = 0;
   private static readonly CACHE_DURATION_MS = 1000 * 60 * 60;
 
-  updateSessdata(newSessdata: string): void {
-    this.sessdata = newSessdata;
-    this.invalidateCache(); // Cookie 变了，WBI key 可能也需要刷新
-  }
+  constructor(private readonly cookieService: BilibiliCookieService) {}
 
   /**
-   * 获取最新的 WBI 密钥
+   * 获取最新的 WBI 密钥。
+   * 优先使用 bili_ticket 响应中收割的 key；否则请求 nav 接口（带完整 Cookie）。
    */
   private async getMixinKey(): Promise<string> {
     if (Date.now() - this.lastCacheTime < BilibiliWbiService.CACHE_DURATION_MS && this.mixinKeyCache != null) {
       return this.mixinKeyCache;
     }
 
+    const cookie = await this.cookieService.getCookieHeader();
+
+    // ① 优先使用 bili_ticket 收割的 WBI key
+    const fresh = this.cookieService.getFreshWbiKeys();
+    if (fresh != null) {
+      const mixinKey = this.computeMixinKey(fresh.imgKey, fresh.subKey);
+      this.mixinKeyCache = mixinKey;
+      this.lastCacheTime = Date.now();
+      return mixinKey;
+    }
+
+    // ② 退化为请求 nav 接口（key 每日更替，ticket 收割可能已过期）
+    return this.fetchMixinKeyFromNav(cookie);
+  }
+
+  private async fetchMixinKeyFromNav(cookie: string): Promise<string> {
     const json = await httpGet('https://api.bilibili.com/x/web-interface/nav', {
       headers: {
-        Cookie: `SESSDATA=${this.sessdata}`,
+        Cookie: cookie,
         Accept: 'application/json, text/plain, */*',
         'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
         Origin: 'https://www.bilibili.com',
@@ -57,17 +71,22 @@ export class BilibiliWbiService {
     const imgUrl = wbiImg.img_url ?? '';
     const subUrl = wbiImg.sub_url ?? '';
 
-    const rawKey = this.getFileName(imgUrl) + this.getFileName(subUrl);
+    const mixinKey = this.computeMixinKey(this.getFileName(imgUrl), this.getFileName(subUrl));
+    this.mixinKeyCache = mixinKey;
+    this.lastCacheTime = Date.now();
+    return mixinKey;
+  }
+
+  /** 由 img_key + sub_key 计算 mixin_key（截取前 32 位）。 */
+  private computeMixinKey(imgKey: string, subKey: string): string {
+    const rawKey = imgKey + subKey;
     let mixinKey = '';
     for (const i of BilibiliWbiService.MIXIN_TABLE) {
       if (i < rawKey.length) {
         mixinKey += rawKey.charAt(i);
       }
     }
-    const finalKey = mixinKey.substring(0, 32);
-    this.mixinKeyCache = finalKey;
-    this.lastCacheTime = Date.now();
-    return finalKey;
+    return mixinKey.substring(0, 32);
   }
 
   private getFileName(url: string): string {
@@ -119,5 +138,9 @@ export class BilibiliWbiService {
   invalidateCache(): void {
     this.mixinKeyCache = null;
     this.lastCacheTime = 0;
+    // 同时清除 bili_ticket 收割的 WBI key：
+    // 否则 -403 重试期间 getFreshWbiKeys() 仍返回旧 key，nav 兜底在 24h 有效期内不可达
+    this.cookieService.invalidateWbiKeys();
+    console.log('[BILIBILI] WBI Key cache invalidated due to retry mechanism.');
   }
 }

@@ -10,6 +10,7 @@ import { QueuePersistenceService } from './services/queue-persistence.service';
 import { StreamTokenService } from './services/stream/stream-token.service';
 import { LiveStreamService } from './services/stream/live-stream.service';
 import { BilibiliWbiService } from './services/api/bilibili-wbi.service';
+import { BilibiliCookieService } from './services/api/bilibili-cookie.service';
 import { BilibiliMusicApiService } from './services/api/bilibili-music-api.service';
 import { NeteaseMusicApiService } from './services/api/netease-music-api.service';
 import { AdminCommand } from './services/command/admin.command';
@@ -40,6 +41,7 @@ import { StreamController } from './controllers/stream.controller';
     LiveStreamService,
 
     // 音乐平台 API
+    BilibiliCookieService,
     BilibiliWbiService,
     BilibiliMusicApiService,
     NeteaseMusicApiService,
