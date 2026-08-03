@@ -78,17 +78,14 @@ jobs:
           path: external-api-source
           clean: true
 
+      # 注意：不能配置 cache: 'pnpm' —— setup-node 会先调用 pnpm 计算缓存 key，
+      # 而 runner 不再预装 pnpm，会在此步骤直接报 "Unable to locate executable file: pnpm"
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'pnpm'
-          cache-dependency-path: |
-            music-party-web/pnpm-lock.yaml
-            backend/pnpm-lock.yaml
 
-      # runner 镜像已不再预装 pnpm；corepack enable 在 Windows runner 上偶发不生效，
-      # 直接 npm 全局安装（版本与 package.json 的 packageManager 字段一致）
+      # 全局安装 pnpm（版本与 package.json 的 packageManager 字段一致）
       - name: Install pnpm
         run: npm install -g pnpm@11.11.0
 
