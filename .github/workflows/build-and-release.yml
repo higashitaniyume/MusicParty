@@ -55,12 +55,11 @@ jobs:
           cache-to: type=gha,mode=max
 
   # 2. 构建 Windows 便携式 EXE
+  # 每次 push（分支或 tag）都构建；仅 tag 时发布到 GitHub Releases，分支 push 存为 CI artifact
   build-windows-exe:
     runs-on: windows-latest
     permissions:
       contents: write
-    # 仅在推送 Tag 时执行 EXE 发布
-    if: github.ref_type == 'tag'
     defaults:
       run:
         shell: pwsh
@@ -167,9 +166,20 @@ jobs:
           go mod tidy
           wails build -platform windows/amd64
 
+      # tag 推送：发布到 GitHub Releases
       - name: Create Release and Upload Asset
+        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
           files: launcher/build/bin/MusicParty.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # 分支 push：EXE 存为 CI artifact（可下载自测，不发布 Release）
+      - name: Upload EXE as Artifact
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MusicParty-windows-amd64
+          path: launcher/build/bin/MusicParty.exe
+          if-no-files-found: error

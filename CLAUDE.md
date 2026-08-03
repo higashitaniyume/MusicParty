@@ -73,6 +73,6 @@ docker-compose up -d             # 主应用 + 内置网易云 API
 
 ## 发布流程
 
-- push 到 `master` → CI 构建 Docker 镜像并推送到 Docker Hub `hyumerin/music-party`
-- 打 `v*.*.*` tag → 额外构建 Windows EXE（内嵌 Node 运行时 + esbuild bundle + 前端 dist + ffmpeg）并发布到 GitHub Releases
+- push 到 `master` → CI 构建 Docker 镜像推送 Docker Hub `hyumerin/music-party`；同时构建 Windows EXE 并存为 CI artifact（Actions 运行页可下载自测）
+- 打 `v*.*.*` tag → 额外将 Windows EXE 发布到 GitHub Releases
 - 镜像/EXE 的构建细节见 [build-and-release.yml](.github/workflows/build-and-release.yml)
